@@ -1,0 +1,10 @@
+# Local database for development: docker compose up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kantindb
+      POSTGRES_USER: kantinadmin
+      POSTGRES_PASSWORD: KantinKu-Jatim27!
+    ports: ["5432:5432"]
+    volumes: ["./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro"]

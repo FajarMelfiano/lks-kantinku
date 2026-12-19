@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+requirements.txt
+!requirements-dev.txt
+# Build output
+frontend.zip
+*.zip
+# Local env
+.env

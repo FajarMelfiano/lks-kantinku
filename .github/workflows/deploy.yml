@@ -1,0 +1,116 @@
+# KantinKu deploy pipeline. Complete every TODO (see the module, section 6).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  ECR_REGISTRY: ${{ vars.AWS_ACCOUNT_ID }}.dkr.ecr.${{ vars.AWS_REGION }}.amazonaws.com
+  IMAGE_TAG: ${{ github.sha }}
+
+jobs:
+  test:
+    name: Lint and unit test
+    runs-on: ubuntu-latest # TODO: every deploy job must run on the self-hosted runners (label kantin)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          python3.12 -m venv .venv
+          .venv/bin/pip install -q -r requirements-dev.txt
+      - name: flake8 and pytest
+        run: |
+          .venv/bin/flake8 lambda tests local
+          .venv/bin/pytest -q tests
+
+  build:
+    name: Build and push ${{ matrix.function }}
+    needs: test
+    runs-on: [self-hosted, kantin]
+    strategy:
+      matrix:
+        function: [menu-api, order-api, kitchen-worker, ws-api]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login to Amazon ECR
+        run: echo "TODO - log in to the private registry $ECR_REGISTRY"
+      - name: Build image
+        run: |
+          IMAGE="$ECR_REGISTRY/kantin/${{ matrix.function }}"
+          # TODO: build lambda/${{ matrix.function }}/Dockerfile (check its build context!)
+          #       tag it with $IMAGE_TAG and latest.
+          #       Lambda only accepts single-platform Docker v2 manifests (no provenance attestation).
+          docker build -t "$IMAGE:latest" lambda/${{ matrix.function }}
+      - name: Push image
+        run: |
+          IMAGE="$ECR_REGISTRY/kantin/${{ matrix.function }}"
+          docker push "$IMAGE:latest" # TODO: push both tags
+
+  deploy-lambda:
+    name: Deploy ${{ matrix.function }}
+    needs: build
+    runs-on: [self-hosted, kantin]
+    strategy:
+      matrix:
+        function: [menu-api, order-api, kitchen-worker, ws-api]
+    steps:
+      - name: Update function code, publish a version and move the live alias
+        run: |
+          FN="kantin-${{ matrix.function }}"
+          aws lambda update-function-code --function-name "$FN" \
+            --image-uri "$ECR_REGISTRY/kantin/${{ matrix.function }}:latest" > /dev/null
+          # TODO: deploy the image of THIS commit, not latest
+          # TODO: wait until the update has finished before publishing
+          # TODO: publish a new version (description "commit <short sha>") and point the alias live to it
+
+  deploy-frontend:
+    name: Deploy frontend to Amplify
+    needs: deploy-lambda
+    runs-on: [self-hosted, kantin]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render config.js
+        run: |
+          sed -i \
+            -e "s#__API_URL__#${{ vars.API_URL }}#" \
+            -e "s#__WS_URL__#${{ vars.WS_URL }}#" \
+            -e "s#__COGNITO_DOMAIN__#${{ vars.COGNITO_DOMAIN }}#" \
+            -e "s#__CLIENT_ID__#${{ vars.COGNITO_CLIENT_ID }}#" \
+            -e "s#__REDIRECT_URI__#${{ vars.AMPLIFY_URL }}#" \
+            -e "s#__APP_VERSION__#${IMAGE_TAG::7}#" frontend/config.js
+          grep -q "__" frontend/config.js && { echo "config.js still has placeholders"; exit 1; } || true
+      - name: Upload to Amplify (manual deployment)
+        run: |
+          cd frontend && zip -qr ../frontend.zip . && cd ..
+          # TODO: create an Amplify deployment for branch main of app ${{ vars.AMPLIFY_APP_ID }},
+          #       upload frontend.zip to the returned zipUploadUrl, start the deployment
+          #       and wait until the job status is SUCCEED (fail the step on FAILED)
+          echo "TODO"
+
+  smoke-test:
+    name: Smoke test and notify
+    # TODO: this job must run after deploy-frontend and must ALWAYS send the notification
+    runs-on: [self-hosted, kantin]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Smoke test
+        id: smoke
+        if: success() # TODO: run the smoke test only when deploy-frontend succeeded
+        run: bash scripts/smoke-test.sh "${{ vars.API_URL }}"
+      - name: Notify deployment result
+        if: always()
+        run: |
+          RESULT="${{ steps.smoke.outcome }}"
+          aws sns publish --topic-arn "${{ vars.DEPLOY_TOPIC_ARN }}" \
+            --subject "[KantinKu] deploy ${IMAGE_TAG::7}: ${RESULT:-skipped}" \
+            --message "Commit ${IMAGE_TAG} by ${{ github.actor }}. Smoke test: ${RESULT:-skipped}. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KantinKu — Pre-order Kantin Sekolah</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <div><h1>KantinKu</h1><small id="version"></small></div>
+    <nav>
+      <button data-tab="menu" class="active">Menu</button>
+      <button data-tab="orders">Pesanan Saya</button>
+      <button data-tab="kitchen">Dapur</button>
+      <button data-tab="live">Real-time</button>
+    </nav>
+    <div id="auth"><span id="who">Belum masuk</span> <button id="login">Masuk</button> <button id="logout" hidden>Keluar</button></div>
+  </header>
+  <main>
+    <section id="tab-menu" class="tab">
+      <div class="toolbar">
+        <select id="category"><option value="">Semua</option><option>MAKANAN</option><option>MINUMAN</option><option>SNACK</option></select>
+        <span id="api-health" class="pill">API ?</span>
+      </div>
+      <div id="menus" class="grid"></div>
+      <aside class="cart">
+        <h3>Keranjang</h3>
+        <ul id="cart"></ul>
+        <p>Total: <b id="cart-total">Rp0</b></p>
+        <label>Jam ambil <input id="pickup" type="time" min="07:00" max="14:59" value="10:00" /></label>
+        <label>Catatan <input id="note" maxlength="200" /></label>
+        <button id="checkout">Pesan</button>
+        <p id="checkout-msg" class="msg"></p>
+      </aside>
+    </section>
+    <section id="tab-orders" class="tab" hidden><table><thead><tr><th>Kode</th><th>Ambil</th><th>Total</th><th>Status</th></tr></thead><tbody id="my-orders"></tbody></table></section>
+    <section id="tab-kitchen" class="tab" hidden>
+      <p class="hint">Hanya untuk akun grup <b>kitchen</b>.</p>
+      <div id="board" class="board"></div>
+    </section>
+    <section id="tab-live" class="tab" hidden>
+      <div class="toolbar"><span id="ws-state" class="pill">WebSocket: terputus</span><button id="ws-ping">Ping</button><button id="ws-clear">Bersihkan</button></div>
+      <pre id="feed" class="feed"></pre>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
