@@ -46,6 +46,8 @@ Every image is built with the **`lambda/` directory as build context**:
 docker build --provenance=false -f lambda/order-api/Dockerfile -t kantin/order-api lambda/
 ```
 
+> **Tip (slow local upload):** If pushing container images from your laptop is slow, launch the EC2 runners (Section 5) first and build/push the initial images from `kantin-runner-1` over Session Manager using AWS's internal network.
+
 ## Environment Variables
 
 | Variable | Functions | Description |
